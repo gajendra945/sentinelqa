@@ -1,0 +1,10 @@
+{
+  "name": "sentinelqa-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {"dev": "vite", "build": "tsc -b && vite build", "test": "vitest", "lint": "eslint ."},
+  "dependencies": {"@tanstack/react-query": "^5.62.7", "axios": "^1.7.9", "lucide-react": "^0.468.0", "react": "^19.0.0", "react-dom": "^19.0.0", "react-router-dom": "^7.1.1", "recharts": "^2.15.0"},
+  "devDependencies": {"@types/react": "^19.0.3", "@types/react-dom": "^19.0.2", "@vitejs/plugin-react": "^4.3.4", "typescript": "~5.7.2", "vite": "^6.0.5", "vitest": "^2.1.8"}
+}
+
