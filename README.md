@@ -35,7 +35,10 @@ Equivalent accounts exist for `northstar.test` and `bluepeak.test`.
 ```bash
 docker compose exec api pytest
 docker compose exec frontend npm run typecheck
+docker compose --profile test run --rm pgvector-test
 ```
+
+The first command runs the fast unit/API suite with SQLite isolation. The `pgvector-test` job separately verifies the real PostgreSQL extension, `vector(96)` schema, HNSW cosine index, tenant-scoped retrieval, and ranking behavior.
 
 ## Architecture
 

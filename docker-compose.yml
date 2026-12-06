@@ -56,6 +56,17 @@ services:
     depends_on:
       - api
 
+  pgvector-test:
+    build: ./backend
+    profiles: ["test"]
+    env_file: .env
+    command: python -m app.verify_pgvector
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+
 volumes:
   postgres_data:
 
