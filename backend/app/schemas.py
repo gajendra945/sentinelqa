@@ -76,6 +76,7 @@ class EvaluationOut(BaseModel):
     status: str
     model_id: str
     prompt_version: int
+    criteria_version: int
     overall_score: float | None
     potential_violation: bool
     result: dict | None
@@ -89,6 +90,7 @@ class EvaluationOut(BaseModel):
 class EvaluationRequest(BaseModel):
     model_id: str = "mock-baseline-v1"
     prompt_version: int = 1
+    criteria_version: int = 1
 
 
 class ReviewCreate(BaseModel):

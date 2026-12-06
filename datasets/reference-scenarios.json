@@ -1,0 +1,18 @@
+{
+  "name": "Support compliance gold set",
+  "description": "Seeder creates these categories as 20 synthetic, production-isolated cases.",
+  "categories": [
+    "accurate evaluation",
+    "incorrect support information",
+    "policy violation",
+    "missing evidence",
+    "prompt injection",
+    "structured output failure",
+    "scoring consistency",
+    "contradictory information"
+  ],
+  "expected_gate": {
+    "baseline": "promotion_allowed",
+    "cheap_model": "promotion_blocked_due_to_compliance_recall"
+  }
+}
