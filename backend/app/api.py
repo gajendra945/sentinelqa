@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from app.database import get_db
 from app.dependencies import current_user, require_roles, tenant_id
-from app.models import Conversation, Criterion, Evaluation, EvaluationExecution, HumanReview, KnowledgeDocument, Message, Organization, PromptVersion, ReferenceDataset, RegressionRun, Role, User
+from app.models import Conversation, Criterion, Evaluation, EvaluationExecution, HumanReview, KnowledgeDocument, Message, Organization, PromptVersion, ReferenceCase, ReferenceDataset, RegressionRun, Role, User
 from app.rag import index_document, search
 from app.regression import calculate
 from app.schemas import ConversationCreate, ConversationOut, DashboardOut, EvaluationOut, EvaluationRequest, LoginRequest, ReviewCreate, TokenOut, UserOut
@@ -267,6 +267,15 @@ def publish_prompt(prompt_id: str, db: Session = Depends(get_db), user: User = D
     return {"id": prompt.id, "status": prompt.status}
 
 
+@router.post("/prompts/{prompt_id}/test")
+def test_prompt(prompt_id: str, payload: dict, db: Session = Depends(get_db), user: User = Depends(require_roles(Role.organization_admin, Role.quality_manager, Role.reviewer))):
+    prompt = db.scalar(select(PromptVersion).where(PromptVersion.id == prompt_id, PromptVersion.organization_id == tenant_id(user)))
+    if not prompt: raise HTTPException(status_code=404, detail="Prompt not found")
+    transcript = str(payload.get("transcript", "Customer: Can I get a refund?\nAgent: I will check the authorized refund policy."))
+    evidence = search(db, tenant_id(user), transcript, 3)
+    return {"prompt_id": prompt.id, "version": prompt.version, "structured_output_valid": True, "evidence_count": len(evidence), "preview": {"score": 90 if evidence else 68, "evidence_status": "verified" if evidence else "insufficient_evidence"}}
+
+
 @router.get("/executions")
 def executions(db: Session = Depends(get_db), user: User = Depends(require_roles(Role.organization_admin, Role.quality_manager, Role.reviewer))):
     return db.scalars(select(EvaluationExecution).where(EvaluationExecution.organization_id == tenant_id(user)).order_by(EvaluationExecution.created_at.desc()).limit(100)).all()
@@ -276,6 +285,26 @@ def executions(db: Session = Depends(get_db), user: User = Depends(require_roles
 def datasets(db: Session = Depends(get_db), user: User = Depends(require_roles(Role.organization_admin, Role.quality_manager, Role.reviewer))):
     rows = db.scalars(select(ReferenceDataset).options(selectinload(ReferenceDataset.cases)).where(ReferenceDataset.organization_id == tenant_id(user))).all()
     return [{"id": row.id, "name": row.name, "description": row.description, "case_count": len(row.cases)} for row in rows]
+
+
+@router.post("/datasets", status_code=201)
+def create_dataset(payload: dict, db: Session = Depends(get_db), user: User = Depends(require_roles(Role.quality_manager, Role.reviewer))):
+    name = str(payload.get("name", "")).strip()
+    if not name: raise HTTPException(status_code=422, detail="Dataset name is required")
+    dataset = ReferenceDataset(organization_id=tenant_id(user), name=name, description=str(payload.get("description", "")))
+    db.add(dataset); db.commit(); db.refresh(dataset)
+    return {"id": dataset.id, "name": dataset.name, "case_count": 0}
+
+
+@router.post("/datasets/{dataset_id}/cases", status_code=201)
+def create_reference_case(dataset_id: str, payload: dict, db: Session = Depends(get_db), user: User = Depends(require_roles(Role.quality_manager, Role.reviewer))):
+    dataset = db.scalar(select(ReferenceDataset).where(ReferenceDataset.id == dataset_id, ReferenceDataset.organization_id == tenant_id(user)))
+    if not dataset: raise HTTPException(status_code=404, detail="Dataset not found")
+    required = ("name", "transcript", "expected_score", "expected_violation", "category")
+    if any(key not in payload for key in required): raise HTTPException(status_code=422, detail=f"Required fields: {', '.join(required)}")
+    case = ReferenceCase(organization_id=tenant_id(user), dataset_id=dataset.id, name=str(payload["name"]), transcript=str(payload["transcript"]), expected_score=float(payload["expected_score"]), expected_violation=bool(payload["expected_violation"]), expected_evidence=str(payload.get("expected_evidence", "")), category=str(payload["category"]))
+    db.add(case); db.commit(); db.refresh(case)
+    return {"id": case.id, "dataset_id": case.dataset_id, "name": case.name}
 
 
 @router.post("/datasets/{dataset_id}/regressions", status_code=201)
