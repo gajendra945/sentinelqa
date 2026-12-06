@@ -4,10 +4,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import router
 from app.config import settings
 from app.database import Base, engine
+from sqlalchemy import text
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(engine)
     yield
 

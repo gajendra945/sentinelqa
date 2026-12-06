@@ -41,6 +41,10 @@ def index_document(db: Session, document: KnowledgeDocument) -> None:
 
 def search(db: Session, organization_id: str, query: str, limit: int = 5) -> list[dict]:
     query_vector = embed(query)
+    if db.bind and db.bind.dialect.name == "postgresql":
+        distance = KnowledgeChunk.embedding.cosine_distance(query_vector)
+        rows = db.execute(select(KnowledgeChunk, KnowledgeDocument.title, distance.label("distance")).join(KnowledgeDocument).where(KnowledgeChunk.organization_id == organization_id).order_by(distance).limit(limit)).all()
+        return [{"chunk_id": chunk.id, "document_id": chunk.document_id, "title": title, "content": chunk.content, "score": round(1 - float(value), 4)} for chunk, title, value in rows]
     rows = db.execute(select(KnowledgeChunk, KnowledgeDocument.title).join(KnowledgeDocument).where(KnowledgeChunk.organization_id == organization_id)).all()
     scored = []
     for chunk, title in rows:

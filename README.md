@@ -12,6 +12,8 @@ docker compose exec api python -m app.seed
 
 Open http://localhost:5173 and sign in with `admin@acme.test` / `Demo123!`. API documentation is at http://localhost:8000/docs.
 
+PostgreSQL is exposed on host port `5433` and Redis on `6380` to avoid common conflicts; containers use their standard internal ports.
+
 If seed data from an earlier schema exists, remove the local development volume once with `docker compose down -v` and repeat the commands above.
 
 ## Test logins
@@ -49,7 +51,7 @@ flowchart LR
   V --> DB
 ```
 
-The retrieval layer uses deterministic local hash embeddings stored with each chunk. It performs cosine-equivalent normalized dot-product search inside the authenticated organization boundary and can be swapped for native pgvector distance operators without changing the API. The included PostgreSQL image has pgvector available.
+The retrieval layer uses deterministic local hash embeddings stored in native pgvector `vector(96)` columns. PostgreSQL performs cosine-distance search with a tenant filter and an HNSW `vector_cosine_ops` index. SQLite tests use an equivalent normalized dot-product fallback because SQLite has no pgvector extension.
 
 ## Core workflows
 
